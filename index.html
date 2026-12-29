@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pencatatan Aset</title>
+<meta name="description" content="Aplikasi demo pencatatan aset: dashboard, data aset, pencarian, filter, ekspor CSV, dan laporan cetak.">
+<style>
+:root{
+  --bg:#f4f6f3; --surface:#ffffff; --surface-2:#eef4f0; --ink:#17231e; --muted:#66756d;
+  --line:#dfe7e1; --brand:#0b6b57; --brand-dark:#073f35; --brand-soft:#e2f1eb;
+  --gold:#c99a2c; --danger:#b42318; --danger-soft:#fdecea; --warn:#9a6700; --warn-soft:#fff3d6;
+  --ok:#067647; --ok-soft:#e6f4ea; --info:#175cd3; --info-soft:#eaf1fe;
+  --radius:16px; --shadow:0 10px 30px rgba(16,42,34,.08);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+a{color:var(--brand)}
+.app{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
+/* Sidebar */
+.sidebar{background:linear-gradient(180deg,#083f35,#062e27);color:#e8f3ee;padding:22px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;gap:12px;align-items:center;padding:2px 6px}
+.brand-mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#19a37e,#0b6b57);display:grid;place-items:center;font-weight:800;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.brand h1{font-size:17px;margin:0;line-height:1.2}
+.brand p{margin:2px 0 0;font-size:12px;color:#a9c8bc}
+.nav{display:grid;gap:6px}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:#d7e8df;padding:11px 12px;border-radius:11px;font-weight:600}
+.nav button:hover{background:rgba(255,255,255,.08)}
+.nav button.active{background:#ffffff;color:var(--brand-dark)}
+.nav .ico{width:20px;text-align:center}
+.side-note{margin-top:auto;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:13px;font-size:12.5px;color:#cfe4da}
+.side-note strong{color:#fff}
+/* Main */
+.main{min-width:0;padding:24px clamp(16px,3vw,34px) 44px}
+.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+.topbar h2{margin:0;font-size:clamp(22px,3vw,30px);letter-spacing:-.02em}
+.topbar p{margin:4px 0 0;color:var(--muted)}
+.badge-demo{background:var(--warn-soft);color:var(--warn);border:1px solid #f2d492;padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.view{display:none}
+.view.active{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.stat{padding:17px}
+.stat .label{color:var(--muted);font-size:13px;font-weight:600}
+.stat .value{font-size:27px;font-weight:800;letter-spacing:-.02em;margin:4px 0 2px}
+.stat .hint{font-size:12.5px;color:var(--muted)}
+.stat .value.small{font-size:20px;padding-top:5px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.panel{padding:18px}
+.panel h3{margin:0 0 4px;font-size:16px}
+.panel .sub{margin:0 0 14px;color:var(--muted);font-size:13px}
+.bar-row{display:grid;grid-template-columns:130px 1fr 42px;gap:10px;align-items:center;margin:10px 0;font-size:13.5px}
+.bar{height:9px;background:var(--surface-2);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:var(--brand)}
+.bar i.warn{background:#e5a100}.bar i.bad{background:#d92d20}
+.list{display:grid;gap:10px}
+.list-item{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fbfcfb}
+.list-item strong{display:block;font-size:14px}
+.list-item span{color:var(--muted);font-size:12.5px}
+.empty{padding:26px 16px;text-align:center;color:var(--muted);border:1.5px dashed var(--line);border-radius:14px;background:#fbfcfb}
+/* Toolbar & table */
+.toolbar{padding:15px;display:grid;gap:12px;margin-bottom:14px}
+.toolbar-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.search{flex:1 1 240px;position:relative}
+.search input{width:100%;padding:11px 13px 11px 38px;border:1px solid var(--line);border-radius:11px;background:#fff;outline:none}
+.search::before{content:"⌕";position:absolute;left:13px;top:50%;transform:translateY(-52%);color:var(--muted);font-size:18px}
+select,input[type="date"],input[type="number"],input[type="text"],textarea{border:1px solid var(--line);border-radius:11px;background:#fff;padding:10px 12px;outline:none;color:var(--ink)}
+select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 15px;border-radius:11px;font-weight:700;display:inline-flex;align-items:center;gap:7px;justify-content:center}
+.btn:hover{border-color:#c4d4ca;background:#fbfcfb}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:#095c4b}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.small{padding:7px 10px;font-size:13px;border-radius:9px}
+.btn.ghost-danger{color:var(--danger);border-color:#f1c6c2}
+.result-info{color:var(--muted);font-size:13px;margin:0 2px 10px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:920px}
+th,td{padding:12px 13px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:#f8faf8}
+tbody tr:hover{background:#fbfcfb}
+td .name{font-weight:700}
+td .meta{color:var(--muted);font-size:12.5px}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--danger-soft);color:var(--danger)}
+.pill.info{background:var(--info-soft);color:var(--info)}
+.pill.neutral{background:var(--surface-2);color:#43534b}
+.row-actions{display:flex;gap:7px;white-space:nowrap}
+/* Report */
+.report-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;border-bottom:2px solid var(--brand-dark);padding-bottom:14px;margin-bottom:14px}
+.report-head h3{margin:0;font-size:20px}
+.report-head p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.report-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.report-stats div{background:var(--surface-2);border-radius:12px;padding:12px}
+.report-stats span{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.report-stats strong{font-size:17px}
+/* Modal */
+.modal-backdrop{position:fixed;inset:0;background:rgba(10,25,20,.55);display:none;align-items:flex-start;justify-content:center;padding:22px 14px;z-index:50;overflow-y:auto}
+.modal-backdrop.open{display:flex}
+.modal{background:#fff;border-radius:18px;width:min(760px,100%);box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:17px 20px;border-bottom:1px solid var(--line)}
+.modal-head h3{margin:0;font-size:18px}
+.icon-btn{border:0;background:var(--surface-2);width:34px;height:34px;border-radius:10px;font-size:17px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding:18px 20px}
+.field{display:grid;gap:6px}
+.field.full{grid-column:1/-1}
+.field label{font-size:13px;font-weight:700}
+.field .req{color:var(--danger)}
+.field textarea{resize:vertical;min-height:74px}
+.modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:15px 20px;border-top:1px solid var(--line);background:#fbfcfb;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,80px);background:#10241d;color:#fff;padding:12px 17px;border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.25);opacity:0;transition:.25s;z-index:80;max-width:calc(100vw - 28px);text-align:center;font-weight:600}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.footer-note{color:var(--muted);font-size:12.5px;text-align:center;margin-top:24px}
+@media(max-width:980px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .grid-2{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:static;height:auto;padding:16px;gap:14px}
+  .side-note{display:none}
+  .nav{grid-template-columns:repeat(3,1fr)}
+  .nav button{justify-content:center;padding:10px 6px;font-size:13.5px}
+  .nav .ico{display:none}
+  .main{padding:18px 14px 36px}
+  .topbar{align-items:center}
+  .form-grid{grid-template-columns:1fr}
+  .report-stats{grid-template-columns:repeat(2,1fr)}
+  table{min-width:0}
+  thead{display:none}
+  tbody,tr,td{display:block;width:100%}
+  tbody tr{border-bottom:1px solid var(--line);padding:10px 4px}
+  td{border:0;padding:5px 12px;display:flex;justify-content:space-between;gap:16px}
+  td::before{content:attr(data-label);color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+  td:first-child{display:block}
+  td:first-child::before{display:none}
+  .row-actions{justify-content:flex-end}
+  .bar-row{grid-template-columns:104px 1fr 36px}
+}
+@media print{
+  body{background:#fff}
+  .sidebar,.topbar,.no-print,.footer-note{display:none!important}
+  .app{display:block}
+  .main{padding:0}
+  .card{box-shadow:none;border:0}
+  body.printing-report .view{display:none!important}
+  body.printing-report #view-report{display:block!important}
+  table{min-width:0;font-size:12px}
+  th,td{padding:7px 8px}
+  thead{display:table-header-group}
+  tbody{display:table-row-group}
+  tr{display:table-row}
+  td{display:table-cell}
+  td::before{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">A</div>
+      <div>
+        <h1>Pencatatan Aset</h1>
+        <p>Inventaris barang &amp; peralatan</p>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Menu utama">
+      <button type="button" data-view="dashboard" class="active"><span class="ico">▦</span>Dashboard</button>
+      <button type="button" data-view="assets"><span class="ico">☰</span>Data Aset</button>
+      <button type="button" data-view="report"><span class="ico">⎙</span>Laporan</button>
+    </nav>
+    <div class="side-note">
+      <strong>Versi demo.</strong><br>
+      Data contoh tersimpan di browser perangkat ini. Perubahan belum terhubung ke database bersama.
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h2 id="pageTitle">Dashboard Aset</h2>
+        <p id="pageSub">Ringkasan jumlah, nilai, dan kondisi aset.</p>
+      </div>
+      <span class="badge-demo">Data Contoh</span>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <div class="stats">
+        <div class="card stat"><div class="label">Jenis Aset</div><div class="value" id="statTotalJenis">0</div><div class="hint">Baris data tercatat</div></div>
+        <div class="card stat"><div class="label">Total Unit</div><div class="value" id="statTotalUnit">0</div><div class="hint">Seluruh jumlah barang</div></div>
+        <div class="card stat"><div class="label">Nilai Perolehan</div><div class="value small" id="statNilai">Rp0</div><div class="hint">Jumlah × nilai per unit</div></div>
+        <div class="card stat"><div class="label">Perlu Perhatian</div><div class="value" id="statPerhatian">0</div><div class="hint">Rusak, diperbaiki, dirawat, atau dipinjam</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card panel">
+          <h3>Kondisi Aset</h3>
+          <p class="sub">Berdasarkan total unit.</p>
+          <div id="conditionBars"></div>
+          <h3 style="margin-top:20px">Aset per Kategori</h3>
+          <p class="sub">Total unit pada tiap kategori.</p>
+          <div class="list" id="categoryList"></div>
+        </div>
+        <div class="card panel">
+          <h3>Perlu Perhatian</h3>
+          <p class="sub">Aset yang kondisinya tidak baik atau sedang tidak tersedia.</p>
+          <div class="list" id="attentionList"></div>
+          <h3 style="margin-top:20px">Perolehan Terbaru</h3>
+          <p class="sub">Lima aset dengan tanggal perolehan paling baru.</p>
+          <div class="list" id="recentList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DATA ASET -->
+    <section class="view" id="view-assets">
+      <div class="card toolbar no-print">
+        <div class="toolbar-row">
+          <div class="search"><input type="text" id="searchInput" placeholder="Cari kode, nama, merek, lokasi, penanggung jawab…" aria-label="Cari aset"></div>
+          <button class="btn primary" type="button" id="btnAdd">+ Tambah Aset</button>
+        </div>
+        <div class="toolbar-row">
+          <select id="filterKategori" aria-label="Filter kategori"></select>
+          <select id="filterKondisi" aria-label="Filter kondisi">
+            <option value="">Semua Kondisi</option><option>Baik</option><option>Perlu Perbaikan</option><option>Rusak</option>
+          </select>
+          <select id="filterLokasi" aria-label="Filter lokasi"></select>
+          <select id="filterStatus" aria-label="Filter status">
+            <option value="">Semua Status</option><option>Tersedia</option><option>Dipakai</option><option>Dipinjam</option><option>Perawatan</option>
+          </select>
+          <button class="btn" type="button" id="btnExport">Ekspor CSV</button>
+          <button class="btn" type="button" id="btnPrint">Cetak Laporan</button>
+          <button class="btn ghost-danger" type="button" id="btnReset">Reset Data Contoh</button>
+        </div>
+      </div>
+      <p class="result-info" id="resultInfo"></p>
+      <div class="card table-wrap">
+        <table aria-label="Daftar aset">
+          <thead><tr>
+            <th>Aset</th><th>Kategori</th><th>Lokasi</th><th>Jumlah</th><th>Kondisi</th><th>Status</th><th>Nilai Total</th><th class="no-print">Aksi</th>
+          </tr></thead>
+          <tbody id="assetTableBody"></tbody>
+        </table>
+        <div class="empty" id="emptyState" style="display:none;margin:16px">Tidak ada aset yang cocok dengan pencarian/filter. Coba ubah kata kunci atau filter.</div>
+      </div>
+    </section>
+
+    <!-- LAPORAN -->
+    <section class="view" id="view-report">
+      <div class="card panel">
+        <div class="report-head">
+          <div>
+            <h3>Laporan Pencatatan Aset</h3>
+            <p id="reportMeta">Dicetak dari aplikasi demo Pencatatan Aset.</p>
+          </div>
+          <button class="btn primary no-print" type="button" id="btnPrintReport">⎙ Cetak / Simpan PDF</button>
+        </div>
+        <div class="report-stats" id="reportStats"></div>
+        <div class="table-wrap">
+          <table aria-label="Laporan aset">
+            <thead><tr>
+              <th>Kode</th><th>Nama Aset</th><th>Kategori</th><th>Lokasi</th><th>Jumlah</th><th>Kondisi</th><th>Status</th><th>Nilai Total</th>
+            </tr></thead>
+            <tbody id="reportTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer-note">Pencatatan Aset — versi demo GitHub Pages. Data tersimpan lokal di browser; gunakan Ekspor CSV untuk cadangan.</p>
+  </main>
+</div>
+
+<!-- MODAL FORM -->
+<div class="modal-backdrop" id="assetModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">Tambah Aset</h3>
+      <button class="icon-btn" type="button" data-close aria-label="Tutup">✕</button>
+    </div>
+    <form id="assetForm">
+      <input type="hidden" id="fId">
+      <div class="form-grid">
+        <div class="field"><label for="fKode">Kode Aset <span class="req">*</span></label><input type="text" id="fKode" required placeholder="AST-001"></div>
+        <div class="field"><label for="fNama">Nama Aset <span class="req">*</span></label><input type="text" id="fNama" required placeholder="Laptop administrasi"></div>
+        <div class="field"><label for="fKategori">Kategori <span class="req">*</span></label>
+          <select id="fKategori" required>
+            <option>Elektronik</option><option>Furnitur</option><option>Kendaraan</option>
+            <option>Peralatan Kantor</option><option>Peralatan Kebersihan</option><option>Lainnya</option>
+          </select></div>
+        <div class="field"><label for="fMerek">Merek / Model</label><input type="text" id="fMerek" placeholder="Merek dan tipe"></div>
+        <div class="field"><label for="fLokasi">Lokasi <span class="req">*</span></label><input type="text" id="fLokasi" required placeholder="Ruang Administrasi" list="lokasiList"><datalist id="lokasiList"></datalist></div>
+        <div class="field"><label for="fPenanggung">Penanggung Jawab</label><input type="text" id="fPenanggung" placeholder="Admin"></div>
+        <div class="field"><label for="fKondisi">Kondisi</label>
+          <select id="fKondisi"><option>Baik</option><option>Perlu Perbaikan</option><option>Rusak</option></select></div>
+        <div class="field"><label for="fStatus">Status</label>
+          <select id="fStatus"><option>Tersedia</option><option>Dipakai</option><option>Dipinjam</option><option>Perawatan</option></select></div>
+        <div class="field"><label for="fJumlah">Jumlah (unit) <span class="req">*</span></label><input type="number" id="fJumlah" min="1" step="1" value="1" required></div>
+        <div class="field"><label for="fNilai">Nilai per Unit (Rp)</label><input type="number" id="fNilai" min="0" step="1000" value="0"></div>
+        <div class="field"><label for="fTanggal">Tanggal Perolehan</label><input type="date" id="fTanggal"></div>
+        <div class="field full"><label for="fKeterangan">Keterangan</label><textarea id="fKeterangan" placeholder="Catatan tambahan, nomor seri, sumber perolehan, dan sebagainya."></textarea></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close>Batal</button>
+        <button class="btn primary" type="submit">Simpan Aset</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL HAPUS -->
+<div class="modal-backdrop" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div class="modal" style="width:min(440px,100%)">
+    <div class="modal-head"><h3 id="deleteTitle">Hapus Aset?</h3><button class="icon-btn" type="button" data-close-delete aria-label="Tutup">✕</button></div>
+    <div style="padding:18px 20px"><p id="deleteText" style="margin:0"></p></div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close-delete>Batal</button>
+      <button class="btn danger" type="button" id="confirmDelete">Ya, Hapus</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const STORAGE_KEY = "pencatatan-aset-demo-v1";
+const seedAssets = [
+  {id:"a1",kode:"AST-001",nama:"Laptop Administrasi",kategori:"Elektronik",merek:"Lenovo IdeaPad",lokasi:"Ruang Administrasi",penanggung:"Admin",kondisi:"Baik",status:"Dipakai",jumlah:2,nilai:8500000,tanggal:"2024-02-12",keterangan:"Untuk layanan administrasi harian."},
+  {id:"a2",kode:"AST-002",nama:"Printer Warna",kategori:"Elektronik",merek:"Epson L3250",lokasi:"Ruang Administrasi",penanggung:"Admin",kondisi:"Perlu Perbaikan",status:"Perawatan",jumlah:1,nilai:3200000,tanggal:"2023-08-21",keterangan:"Hasil cetak mulai bergaris."},
+  {id:"a3",kode:"AST-003",nama:"Meja Kerja",kategori:"Furnitur",merek:"Kayu olahan 120 cm",lokasi:"Ruang Administrasi",penanggung:"Operator",kondisi:"Baik",status:"Dipakai",jumlah:6,nilai:1450000,tanggal:"2023-01-16",keterangan:""},
+  {id:"a4",kode:"AST-004",nama:"Kursi Rapat",kategori:"Furnitur",merek:"Kursi susun besi",lokasi:"Ruang Rapat",penanggung:"Petugas Gudang",kondisi:"Baik",status:"Tersedia",jumlah:30,nilai:385000,tanggal:"2022-11-07",keterangan:"Disimpan bertumpuk di sisi ruangan."},
+  {id:"a5",kode:"AST-005",nama:"Proyektor LCD",kategori:"Elektronik",merek:"Epson EB-X49",lokasi:"Aula",penanggung:"Teknisi",kondisi:"Baik",status:"Dipinjam",jumlah:1,nilai:6900000,tanggal:"2024-05-03",keterangan:"Dipinjam untuk kegiatan pelatihan."},
+  {id:"a6",kode:"AST-006",nama:"Lemari Arsip Besi",kategori:"Peralatan Kantor",merek:"4 laci",lokasi:"Ruang Administrasi",penanggung:"Admin",kondisi:"Baik",status:"Dipakai",jumlah:3,nilai:2750000,tanggal:"2021-09-14",keterangan:"Berisi arsip aktif."},
+  {id:"a7",kode:"AST-007",nama:"AC Split 1 PK",kategori:"Elektronik",merek:"Daikin",lokasi:"Ruang Rapat",penanggung:"Teknisi",kondisi:"Perlu Perbaikan",status:"Dipakai",jumlah:2,nilai:5400000,tanggal:"2022-03-28",keterangan:"Satu unit kurang dingin, jadwal servis ulang."},
+  {id:"a8",kode:"AST-008",nama:"Sepeda Motor Operasional",kategori:"Kendaraan",merek:"Honda Beat",lokasi:"Area Parkir",penanggung:"Operator",kondisi:"Baik",status:"Tersedia",jumlah:1,nilai:18500000,tanggal:"2023-06-19",keterangan:"Pajak dan servis berkala tercatat."},
+  {id:"a9",kode:"AST-009",nama:"Mesin Fotokopi",kategori:"Peralatan Kantor",merek:"Canon imageRUNNER",lokasi:"Ruang Pelayanan",penanggung:"Admin",kondisi:"Rusak",status:"Perawatan",jumlah:1,nilai:24000000,tanggal:"2020-10-05",keterangan:"Menunggu suku cadang."},
+  {id:"a10",kode:"AST-010",nama:"Vacuum Cleaner",kategori:"Peralatan Kebersihan",merek:"Philips",lokasi:"Gudang",penanggung:"Petugas Gudang",kondisi:"Baik",status:"Tersedia",jumlah:2,nilai:1250000,tanggal:"2025-01-20",keterangan:""}
+];
+let assets = loadAssets();
+let deleteId = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rupiah = n => new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n)||0);
+const num = n => new Intl.NumberFormat("id-ID").format(Number(n)||0);
+const totalNilai = a => (Number(a.jumlah)||0) * (Number(a.nilai)||0);
+const fmtTanggal = s => { if(!s) return "-"; const d = new Date(s+"T00:00:00"); return isNaN(d) ? s : d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}); };
+
+function loadAssets(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ const parsed = JSON.parse(raw); if(Array.isArray(parsed)) return parsed; }
+  }catch(e){/* abaikan, pakai data contoh */}
+  return JSON.parse(JSON.stringify(seedAssets));
+}
+function saveAssets(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(assets)); }catch(e){} }
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._timer); t._timer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+function pillKondisi(k){ return k==="Baik" ? "ok" : (k==="Rusak" ? "bad" : "warn"); }
+function pillStatus(s){ return s==="Tersedia" ? "ok" : (s==="Perawatan" ? "bad" : (s==="Dipinjam" ? "warn" : "info")); }
+function needsAttention(a){ return a.kondisi!=="Baik" || a.status==="Perawatan" || a.status==="Dipinjam"; }
+
+function renderDashboard(){
+  const totalUnit = assets.reduce((s,a)=>s+(Number(a.jumlah)||0),0);
+  const nilai = assets.reduce((s,a)=>s+totalNilai(a),0);
+  const perhatian = assets.filter(needsAttention);
+  $("statTotalJenis").textContent = num(assets.length);
+  $("statTotalUnit").textContent = num(totalUnit);
+  $("statNilai").textContent = rupiah(nilai);
+  $("statPerhatian").textContent = num(perhatian.length);
+
+  const kondisiList = ["Baik","Perlu Perbaikan","Rusak"];
+  $("conditionBars").innerHTML = kondisiList.map(k=>{
+    const unit = assets.filter(a=>a.kondisi===k).reduce((s,a)=>s+(Number(a.jumlah)||0),0);
+    const pct = totalUnit ? Math.round(unit/totalUnit*100) : 0;
+    const cls = k==="Baik" ? "" : (k==="Rusak" ? "bad" : "warn");
+    return `<div class="bar-row"><span>${esc(k)}</span><div class="bar"><i class="${cls}" style="width:${pct}%"></i></div><strong>${num(unit)}</strong></div>`;
+  }).join("");
+
+  const perKategori = {};
+  assets.forEach(a=>{ perKategori[a.kategori] = (perKategori[a.kategori]||0) + (Number(a.jumlah)||0); });
+  const kategoriEntries = Object.entries(perKategori).sort((a,b)=>b[1]-a[1]);
+  $("categoryList").innerHTML = kategoriEntries.length
+    ? kategoriEntries.map(([k,v])=>`<div class="list-item"><div><strong>${esc(k)}</strong><span>Kategori aset</span></div><strong>${num(v)} unit</strong></div>`).join("")
+    : `<div class="empty">Belum ada data aset.</div>`;
+
+  $("attentionList").innerHTML = perhatian.length
+    ? perhatian.slice(0,6).map(a=>`<div class="list-item"><div><strong>${esc(a.nama)}</strong><span>${esc(a.kode)} · ${esc(a.lokasi)}</span></div><span class="pill ${pillKondisi(a.kondisi)}">${esc(a.kondisi)}</span></div>`).join("")
+    : `<div class="empty">Semua aset dalam keadaan baik dan tersedia.</div>`;
+
+  const recent = [...assets].sort((a,b)=>String(b.tanggal||"").localeCompare(String(a.tanggal||""))).slice(0,5);
+  $("recentList").innerHTML = recent.length
+    ? recent.map(a=>`<div class="list-item"><div><strong>${esc(a.nama)}</strong><span>${esc(a.kode)} · ${esc(fmtTanggal(a.tanggal))}</span></div><strong>${num(a.jumlah)} unit</strong></div>`).join("")
+    : `<div class="empty">Belum ada data aset.</div>`;
+}
+
+function filteredAssets(){
+  const q = $("searchInput").value.trim().toLowerCase();
+  const kat = $("filterKategori").value, kon = $("filterKondisi").value,
+        lok = $("filterLokasi").value, sta = $("filterStatus").value;
+  return assets.filter(a=>{
+    const hay = [a.kode,a.nama,a.merek,a.kategori,a.lokasi,a.penanggung,a.keterangan].join(" ").toLowerCase();
+    return (!q || hay.includes(q)) && (!kat || a.kategori===kat) && (!kon || a.kondisi===kon)
+        && (!lok || a.lokasi===lok) && (!sta || a.status===sta);
+  }).sort((a,b)=>String(a.kode).localeCompare(String(b.kode),"id",{numeric:true}));
+}
+
+function renderAssets(){
+  const rows = filteredAssets();
+  $("resultInfo").textContent = `Menampilkan ${num(rows.length)} dari ${num(assets.length)} jenis aset · total nilai hasil filter ${rupiah(rows.reduce((s,a)=>s+totalNilai(a),0))}.`;
+  $("emptyState").style.display = rows.length ? "none" : "block";
+  $("assetTableBody").innerHTML = rows.map(a=>`
+    <tr>
+      <td><div class="name">${esc(a.nama)}</div><div class="meta">${esc(a.kode)}${a.merek ? " · "+esc(a.merek) : ""}</div><div class="meta">PJ: ${esc(a.penanggung||"-")} · ${esc(fmtTanggal(a.tanggal))}</div></td>
+      <td data-label="Kategori">${esc(a.kategori)}</td>
+      <td data-label="Lokasi">${esc(a.lokasi)}</td>
+      <td data-label="Jumlah"><strong>${num(a.jumlah)}</strong> unit</td>
+      <td data-label="Kondisi"><span class="pill ${pillKondisi(a.kondisi)}">${esc(a.kondisi)}</span></td>
+      <td data-label="Status"><span class="pill ${pillStatus(a.status)}">${esc(a.status)}</span></td>
+      <td data-label="Nilai Total"><strong>${rupiah(totalNilai(a))}</strong><div class="meta">${rupiah(a.nilai)} / unit</div></td>
+      <td data-label="Aksi" class="no-print"><div class="row-actions">
+        <button class="btn small" type="button" data-action="edit" data-id="${esc(a.id)}">Edit</button>
+        <button class="btn small ghost-danger" type="button" data-action="delete" data-id="${esc(a.id)}">Hapus</button>
+      </div></td>
+    </tr>`).join("");
+}
+
+function renderReport(){
+  const sorted = [...assets].sort((a,b)=>String(a.kode).localeCompare(String(b.kode),"id",{numeric:true}));
+  const totalUnit = assets.reduce((s,a)=>s+(Number(a.jumlah)||0),0);
+  const nilai = assets.reduce((s,a)=>s+totalNilai(a),0);
+  const baik = assets.filter(a=>a.kondisi==="Baik").reduce((s,a)=>s+(Number(a.jumlah)||0),0);
+  $("reportMeta").textContent = "Dicetak pada " + new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}) + " dari aplikasi demo Pencatatan Aset (data contoh).";
+  $("reportStats").innerHTML = `
+    <div><span>Jenis Aset</span><strong>${num(assets.length)}</strong></div>
+    <div><span>Total Unit</span><strong>${num(totalUnit)}</strong></div>
+    <div><span>Unit Kondisi Baik</span><strong>${num(baik)}</strong></div>
+    <div><span>Nilai Perolehan</span><strong>${rupiah(nilai)}</strong></div>`;
+  $("reportTableBody").innerHTML = sorted.map(a=>`
+    <tr><td data-label="Kode">${esc(a.kode)}</td><td data-label="Nama">${esc(a.nama)}</td>
+    <td data-label="Kategori">${esc(a.kategori)}</td><td data-label="Lokasi">${esc(a.lokasi)}</td>
+    <td data-label="Jumlah">${num(a.jumlah)}</td><td data-label="Kondisi">${esc(a.kondisi)}</td>
+    <td data-label="Status">${esc(a.status)}</td><td data-label="Nilai">${rupiah(totalNilai(a))}</td></tr>`).join("")
+    || `<tr><td colspan="8">Belum ada data aset.</td></tr>`;
+}
+
+function fillFilters(){
+  const keep = (el, values, label) => {
+    const current = el.value;
+    el.innerHTML = `<option value="">${label}</option>` + values.map(v=>`<option>${esc(v)}</option>`).join("");
+    if(values.includes(current)) el.value = current;
+  };
+  keep($("filterKategori"), [...new Set(assets.map(a=>a.kategori))].sort(), "Semua Kategori");
+  keep($("filterLokasi"), [...new Set(assets.map(a=>a.lokasi))].sort(), "Semua Lokasi");
+  $("lokasiList").innerHTML = [...new Set(assets.map(a=>a.lokasi))].sort().map(v=>`<option value="${esc(v)}">`).join("");
+}
+function renderAll(){ fillFilters(); renderDashboard(); renderAssets(); renderReport(); }
+
+const viewMeta = {
+  dashboard:["Dashboard Aset","Ringkasan jumlah, nilai, dan kondisi aset."],
+  assets:["Data Aset","Kelola daftar aset: tambah, edit, hapus, cari, dan filter."],
+  report:["Laporan Aset","Rekap seluruh aset siap cetak atau simpan sebagai PDF."]
+};
+function switchView(name){
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active", b.dataset.view===name));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active", v.id==="view-"+name));
+  $("pageTitle").textContent = viewMeta[name][0];
+  $("pageSub").textContent = viewMeta[name][1];
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>switchView(b.dataset.view)));
+
+function nextKode(){
+  let max = 0;
+  assets.forEach(a=>{ const m = String(a.kode).match(/(\d+)\s*$/); if(m) max = Math.max(max, parseInt(m[1],10)); });
+  return "AST-" + String(max+1).padStart(3,"0");
+}
+function openModal(asset){
+  $("assetForm").reset();
+  $("modalTitle").textContent = asset ? "Edit Aset" : "Tambah Aset";
+  $("fId").value = asset ? asset.id : "";
+  $("fKode").value = asset ? asset.kode : nextKode();
+  $("fNama").value = asset ? asset.nama : "";
+  $("fKategori").value = asset ? asset.kategori : "Elektronik";
+  $("fMerek").value = asset ? (asset.merek||"") : "";
+  $("fLokasi").value = asset ? asset.lokasi : "";
+  $("fPenanggung").value = asset ? (asset.penanggung||"") : "";
+  $("fKondisi").value = asset ? asset.kondisi : "Baik";
+  $("fStatus").value = asset ? asset.status : "Tersedia";
+  $("fJumlah").value = asset ? asset.jumlah : 1;
+  $("fNilai").value = asset ? asset.nilai : 0;
+  $("fTanggal").value = asset ? (asset.tanggal||"") : new Date().toISOString().slice(0,10);
+  $("fKeterangan").value = asset ? (asset.keterangan||"") : "";
+  $("assetModal").classList.add("open");
+  setTimeout(()=>$("fNama").focus(),50);
+}
+function closeModal(){ $("assetModal").classList.remove("open"); }
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",closeModal));
+$("assetModal").addEventListener("click",e=>{ if(e.target===$("assetModal")) closeModal(); });
+$("btnAdd").addEventListener("click",()=>openModal(null));
+
+$("assetForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const id = $("fId").value || ("a"+Date.now());
+  const data = {
+    id, kode:$("fKode").value.trim().toUpperCase(), nama:$("fNama").value.trim(),
+    kategori:$("fKategori").value, merek:$("fMerek").value.trim(), lokasi:$("fLokasi").value.trim(),
+    penanggung:$("fPenanggung").value.trim(), kondisi:$("fKondisi").value, status:$("fStatus").value,
+    jumlah:Math.max(1,parseInt($("fJumlah").value,10)||1),
+    nilai:Math.max(0,parseInt($("fNilai").value,10)||0),
+    tanggal:$("fTanggal").value, keterangan:$("fKeterangan").value.trim()
+  };
+  if(!data.kode || !data.nama || !data.lokasi){ toast("Kode, nama, dan lokasi wajib diisi."); return; }
+  if(assets.some(a=>a.id!==id && String(a.kode).toUpperCase()===data.kode)){
+    toast("Kode aset " + data.kode + " sudah dipakai. Gunakan kode lain."); $("fKode").focus(); return;
+  }
+  const idx = assets.findIndex(a=>a.id===id);
+  if(idx>=0) assets[idx] = data; else assets.push(data);
+  saveAssets(); renderAll(); closeModal();
+  toast(idx>=0 ? "Aset berhasil diperbarui." : "Aset baru berhasil ditambahkan.");
+});
+
+$("assetTableBody").addEventListener("click",e=>{
+  const btn = e.target.closest("button[data-action]"); if(!btn) return;
+  const asset = assets.find(a=>a.id===btn.dataset.id); if(!asset) return;
+  if(btn.dataset.action==="edit") openModal(asset);
+  if(btn.dataset.action==="delete"){
+    deleteId = asset.id;
+    $("deleteText").textContent = `Aset "${asset.nama}" (${asset.kode}) akan dihapus dari data demo di browser ini. Lanjutkan?`;
+    $("deleteModal").classList.add("open");
+  }
+});
+document.querySelectorAll("[data-close-delete]").forEach(b=>b.addEventListener("click",()=>$("deleteModal").classList.remove("open")));
+$("deleteModal").addEventListener("click",e=>{ if(e.target===$("deleteModal")) $("deleteModal").classList.remove("open"); });
+$("confirmDelete").addEventListener("click",()=>{
+  assets = assets.filter(a=>a.id!==deleteId);
+  saveAssets(); renderAll(); $("deleteModal").classList.remove("open");
+  toast("Aset berhasil dihapus.");
+});
+
+["searchInput","filterKategori","filterKondisi","filterLokasi","filterStatus"].forEach(id=>{
+  $(id).addEventListener("input",renderAssets);
+  $(id).addEventListener("change",renderAssets);
+});
+
+$("btnReset").addEventListener("click",()=>{
+  if(!confirm("Kembalikan data ke data contoh awal? Perubahan yang sudah dibuat di browser ini akan hilang.")) return;
+  assets = JSON.parse(JSON.stringify(seedAssets));
+  saveAssets(); renderAll(); toast("Data contoh awal berhasil dikembalikan.");
+});
+
+$("btnExport").addEventListener("click",()=>{
+  const rows = filteredAssets();
+  const head = ["Kode","Nama Aset","Kategori","Merek/Model","Lokasi","Penanggung Jawab","Kondisi","Status","Jumlah","Nilai per Unit","Nilai Total","Tanggal Perolehan","Keterangan"];
+  const cell = v => '"' + String(v ?? "").replace(/"/g,'""') + '"';
+  const lines = [head.map(cell).join(";")].concat(rows.map(a=>[
+    a.kode,a.nama,a.kategori,a.merek,a.lokasi,a.penanggung,a.kondisi,a.status,a.jumlah,a.nilai,totalNilai(a),a.tanggal,a.keterangan
+  ].map(cell).join(";")));
+  const blob = new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = "data-aset.csv"; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  toast("File CSV berhasil dibuat (" + rows.length + " baris).");
+});
+
+function printReport(){
+  renderReport(); switchView("report");
+  document.body.classList.add("printing-report");
+  setTimeout(()=>window.print(),150);
+}
+$("btnPrint").addEventListener("click",printReport);
+$("btnPrintReport").addEventListener("click",printReport);
+window.addEventListener("afterprint",()=>document.body.classList.remove("printing-report"));
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){ closeModal(); $("deleteModal").classList.remove("open"); }
+});
+
+renderAll();
+</script>
+</body>
+</html>
